@@ -636,9 +636,13 @@ const flags=(s,b)=>{const t=[s.w,...Object.values(s.it),s.pen||''].join('　');c
 /* ふりがな {漢字|かな} */
 let KANA=true;const K=s=>String(s).replace(/\{([^|}]+)\|([^}]+)\}/g,(m,a,b)=>KANA?`<ruby>${a}<rt>${b}</rt></ruby>`:a);
 /* ---- 引くしくみ：かたよらず、自分のは当たらない ---- */
+// 候補の添字を均等に抽選する（端数による偏りを除く）。
+function randomIndex(n){const span=2**32,limit=span-span%n,a=new Uint32Array(1);do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n}
+function freshDeck(n){const order=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=randomIndex(i+1);[order[i],order[j]]=[order[j],order[i]]}return order}
+
 function deal(b,u){const A=okL(b);if(!A.length)return null;const had=new Set((b.dr[u]||[]).map(x=>x.id));const cc=s=>b.c[s.id]||0;let P=A.filter(s=>s.u!==u&&!had.has(s.id));if(!P.length)P=A.filter(s=>s.u!==u);if(!P.length)return null;
  if(b.mode==='one'){const m=Math.min(...P.map(cc));P=P.filter(s=>cc(s)===m);const rest=A.filter(s=>cc(s)===m);if(rest.length<=3){const Q=P.filter(s=>s.u&&!(b.dr[s.u]||[]).length);if(Q.length)P=Q}}
- return P[crypto.getRandomValues(new Uint32Array(1))[0]%P.length]}
+ return P[randomIndex(P.length)]}
 function take(b,u,q){const D=b.dr[u]||(b.dr[u]=[]);const old=q&&D.find(x=>x.q===q);if(old)return b.L.find(s=>s.id===old.id)||null;if(u!=='here'&&b.lim&&D.length>=b.lim)return 'lim';const s=deal(b,u);if(!s)return null;D.push({q:q||sid(),id:s.id});b.c[s.id]=(b.c[s.id]||0)+1;return s}
 /* ---- おみくじ掛け（結んだ紙がふえていく絵） ---- */
 class Nawa{constructor(cv){this.cv=cv;this.n=0;this.N=[];this.im={};this.raf=0}
@@ -825,7 +829,7 @@ async function kid(code){document.body.classList.add('kid');const KK='minna-miku
 /* ===== リンクで配られたおみくじ ===== */
 async function deck(code){document.body.classList.add('kid');S={mute:false};let D;try{D=await unpack(code);if(!Array.isArray(D.s)||!D.s.length)throw 0}catch(e){$('#main').innerHTML='<div class="card empty">リンクがとちゅうで切れているようです。先生からもらったリンクを、もう一度開いてください。</div>';return}
  const B={ttl:String(D.t),I:D.I.map(String)},A=D.s.map(x=>({no:+x[0]||0,r:String(x[1]),w:String(x[2]),it:(x[3]||[]).map(String),by:String(x[4]||'')}));let left=[];const draw=()=>{$('#main').innerHTML=`<p class="kh">${esc(B.ttl)}</p><div class="stage pull live"><canvas id="hk"></canvas><button class="btn sm mt" id="kmu">${S.mute?'音を出す':'音を消す'}</button><div class="un"><button class="btn main big" id="kpull">ふってひく</button>${typeof DeviceMotionEvent!=='undefined'&&navigator.maxTouchPoints>1&&!RT.mo?`<button class="btn big" id="kmo">タブレットをふる</button>`:''}</div></div><p class="muted">この箱には、みんなが書いたおみくじが${A.length}枚入っています。</p>`;mountHako($('#hk'),{go:pull})};
- async function pull(){if(RT.busy)return;$('#kpull').disabled=true;const s=await shakeAndDraw(async()=>{if(!left.length)left=A.map((_,i)=>i).sort(()=>Math.random()-.5);return A[left.pop()]});await openSlip(s,B,{side:`<button class="btn main" data-p="x">もう1回ひく</button><button class="btn" data-p="save">画像でのこす</button>`});draw()}
+ async function pull(){if(RT.busy)return;$('#kpull').disabled=true;const s=await shakeAndDraw(async()=>{if(!left.length)left=freshDeck(A.length);return A[left.pop()]});await openSlip(s,B,{side:`<button class="btn main" data-p="x">もう1回ひく</button><button class="btn" data-p="save">画像でのこす</button>`});draw()}
  $('#main').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='kpull')pull();if(t.id==='kmu'){S.mute=!S.mute;t.textContent=S.mute?'音を出す':'音を消す'}if(t.id==='kmo')motionOn()});draw()}
 /* ===== はじまり ===== */
 (async()=>{$('#logo .ic').innerHTML=`<img alt="" src="${IMGS.logo}">`;$('footer').firstChild.textContent='';PAPER.im=await loadIm(IMGS.washi).catch(()=>null);try{await document.fonts?.ready}catch(e){}
