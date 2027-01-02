@@ -490,6 +490,10 @@ function cols(cs,H){const L=[[]];let h=0;for(const c of cs){if(c.k==='n'){L.push
 function vline(x,l,cx,y,z){for(const c of l){const cy=y+c.h*z/2;x.save();x.translate(cx,cy);if(c.k==='y'){const w=x.measureText(c.t).width;if(w>z*1.02)x.scale(z*1.02/w,1);x.fillText(c.t,0,0)}else if(c.k==='r'){x.rotate(Math.PI/2);x.fillText(c.t,0,0)}else if(c.k==='r1'){x.rotate(Math.PI/2);if(/[ー〜～~]/.test(c.t))x.scale(1,-1);x.fillText(c.t,0,0)}else if(/[、。，．]/.test(c.t))x.fillText(c.t,z*.6,-z*.6);else if(SML.test(c.t))x.fillText(c.t,z*.09,-z*.09);else x.fillText(c.t,0,0);x.restore();y+=c.h*z}return y}
 /* はこ（右上から左へ）に、入る一番大きな字で書く */
 function vbox(x,s,X,Y,W,H,o={}){const cs=cells(s);if(!cs.length)return 0;const lh=o.lh||1.42;let z=o.max||60,L;for(;z>(o.min||16);z-=1){L=cols(cs,H/z);if(L.length*z*lh-(lh-1)*z<=W&&L.every(l=>l.reduce((a,c)=>a+c.h,0)<=H/z+1.02))break}x.font=(o.w||600)+' '+z+'px '+MIN;x.textAlign='center';x.textBaseline='middle';const tw=L.length*z*lh-(lh-1)*z;let cx=X+W-(o.mid?(W-tw)/2:0)-z/2;const mh=Math.max(...L.map(l=>l.reduce((a,c)=>a+c.h,0)))*z;const y0=Y+(o.vm?Math.max(0,(H-mh)/2):0);for(const l of L){vline(x,l,cx,y0,z);cx-=z*lh}return z}
+/* 項目の見出しは赤い帯に1列で収める。禁則処理で末尾が帯から出ないようにする。 */
+function vlabel(x,cs,cx,y,w,h){if(!cs.length)return 0;let z=Math.max(1,Math.min(36,Math.floor(w-10)));let L,total;
+ for(;z>=1;z--){x.font='700 '+z+'px '+MIN;L=cs.map(c=>({...c,h:c.k==='r'?Math.max(c.h,x.measureText(c.t).width/z+.12):c.h}));total=L.reduce((a,c)=>a+c.h,0)*z;if(total<=h-24||z===1)break}
+ x.textAlign='center';x.textBaseline='middle';vline(x,L,cx,y+(h-total)/2,z);return z}
 const PAPER={im:null};
 function paperBg(x,w,h){if(PAPER.im){x.save();x.fillStyle=x.createPattern(PAPER.im,'repeat');x.fillRect(0,0,w,h);x.restore()}else{x.fillStyle='#f6f2ea';x.fillRect(0,0,w,h)}}
 /* s={no,r,w,it:[],by}  B={ttl,I:[名前]} */
@@ -507,7 +511,7 @@ function slipDraw(x,s,B,o={}){x.save();if(!o.bare)paperBg(x,SW,SH);x.lineJoin='r
  x.fillStyle=rd;x.fillRect(38,1140,SW-76,1.5);x.fillRect(38,1146,SW-76,3);
  /* 下：項目 */
  const I=B.I||[],n=Math.max(1,I.length),y0=1172,yb=s.by?1838:1896,w=(SW-96)/n;I.forEach((nm,i)=>{const X=SW-48-(i+1)*w;if(i){x.strokeStyle='rgba(179,42,20,.55)';x.lineWidth=1.4;x.beginPath();x.moveTo(X+w,y0);x.lineTo(X+w,yb);x.stroke()}
-  const bw=Math.min(54,w-14);const nh=Math.min(210,34+cells(nm).reduce((a,k)=>a+k.h,0)*36);x.fillStyle=rd;x.fillRect(X+w/2-bw/2,y0+8,bw,nh);x.fillStyle='#fff';vbox(x,nm,X+w/2-bw/2+4,y0+18,bw-8,nh-18,{max:36,min:12,w:700,mid:1,vm:1,lh:1.1});
+  const bw=Math.min(54,w-14);const label=cells(nm).filter(c=>c.k!=='n');const nh=Math.min(210,34+label.reduce((a,k)=>a+k.h,0)*36);x.fillStyle=rd;x.fillRect(X+w/2-bw/2,y0+8,bw,nh);x.fillStyle='#fff';vlabel(x,label,X+w/2,y0+8,bw,nh);
   x.fillStyle=INK;vbox(x,(s.it||[])[i]||'',X+7,y0+nh+26,w-14,yb-y0-nh-34,{max:n<=3?46:42,min:13,w:600,mid:1,lh:1.3})});
  if(s.by){x.fillStyle=rd;x.fillRect(38,1848,SW-76,1.5);x.fillStyle=INK;x.font='600 32px '+MIN;x.textAlign='center';x.textBaseline='middle';const by='書いた人　'+s.by;const m=x.measureText(by).width;x.save();x.translate(SW/2,1886);if(m>470)x.scale(470/m,1);x.fillText(by,0,0);x.restore()}
  x.restore()}
@@ -740,7 +744,7 @@ print(){const b=X0(),A=okL(b);const n=A.length;return `<div class="card"><h2>印
 const P_=k=>'B.#'+X0().id+'.'+k,I_=(k,o)=>I(P_(k),o);
 const cntH=b=>`<div><span>箱の中</span><b>${okL(b).length}</b>枚</div><div><span>引いた</span><b>${sum(Object.entries(b.dr).filter(([u])=>u!=='here').map(([,v])=>v.length))}</b>回</div><div><span>むすんだ</span><b>${b.tie.length}</b>枚</div><div><span>ありがとう</span><b>${sum(Object.values(b.th))}</b>回</div>`;
 function drawSls(){const b=X0();$$('canvas[data-sl]').forEach(c=>{const s=b.L.find(x=>x.id===c.dataset.sl);if(!s)return;const w=Math.round((c.clientWidth||210)*Math.min(2,devicePixelRatio||1));c.width=w;c.height=Math.round(w*3.5);const x=c.getContext('2d');x.scale(w/SW,w/SW);slipDraw(x,asSlip(s,b),pvB(b))})}
-function drawMpv(){const c=$('#mpv');if(!c)return;const b=X0();const e=SAMP[0];c.width=500;c.height=1750;const x=c.getContext('2d');x.scale(500/SW,500/SW);const D={'学び':0,'友だち':1,'からだ':2,'ラッキーアイテム':3};slipDraw(x,{no:1,r:b.R[0],w:e[1],it:b.I.map(n=>D[n]!=null?e[2][D[n]]:''),by:b.by?'ペンギン':''},pvB(b))}
+function drawMpv(){const c=$('#mpv');if(!c)return;const b=X0();const e=SAMP[0];c.width=500;c.height=1750;const x=c.getContext('2d');x.scale(500/SW,500/SW);const D={'学び':0,'友だち':1,'からだ':2,'ラッキーアイテム':3};slipDraw(x,{no:1,r:b.R[0],w:e[1],it:b.I.map(n=>D[n]!=null?e[2][D[n]]:n==='ラッキーカラー'?'空の色':''),by:b.by?'ペンギン':''},pvB(b))}
 let hkK='';
 function after(){const b=X0();const sel=$('#hdrR');let s=$('#bxs');if(!s){s=document.createElement('select');s.id='bxs';s.className='inp';s.setAttribute('aria-label','みくじ箱をえらぶ');sel.prepend(s);s.onchange=()=>{S.cur=s.value;save();connect();render()}}s.style.display=S.B.length>1?'':'none';s.innerHTML=S.B.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.ttl||'題名なし')}</option>`).join('');s.style.maxWidth='13em';
  tabs();paintNet();drawMpv();drawSls();const hk=$('#hk');if(hk)mountHako(hk,S.tab==='draw'?{go:()=>ACT.pull()}:{});else{RT.h?.end();RT.h=null}
